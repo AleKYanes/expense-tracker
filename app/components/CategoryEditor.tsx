@@ -6,9 +6,14 @@ import { recategorize, type RecategorizeScope } from '@/app/actions/recategorize
 
 type CategoryOption = { id: string; name: string; color: string | null }
 
+type Offer = { categoryId: string | null; count: number }
+
 /**
- * Inline category dropdown. Saving propagates to all items of the same
- * product and stores a learned rule so future scans classify the same way.
+ * Inline category dropdown.
+ *
+ * Changing it moves this row and teaches the app to classify the same product
+ * this way next time. Older items with the same name are left alone unless you
+ * take the offered backfill.
  */
 export default function CategoryEditor({
   categories,
@@ -22,24 +27,48 @@ export default function CategoryEditor({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [offer, setOffer] = useState<Offer | null>(null)
+  const [done, setDone] = useState<string | null>(null)
 
   const current = value ? categories.find((c) => c.id === value) : null
 
   function handleChange(e: ChangeEvent<HTMLSelectElement>) {
     const categoryId = e.target.value || null
     setError(null)
+    setOffer(null)
+    setDone(null)
     startTransition(async () => {
       const result = await recategorize({ scope, categoryId })
       if ('error' in result) {
         setError(result.error)
-      } else {
-        router.refresh()
+        return
       }
+      if (result.backfillable > 0) setOffer({ categoryId, count: result.backfillable })
+      else if (result.backfilled > 0) setDone(`${result.backfilled} older items updated`)
+      router.refresh()
+    })
+  }
+
+  function applyToPast() {
+    if (!offer) return
+    startTransition(async () => {
+      const result = await recategorize({
+        scope,
+        categoryId: offer.categoryId,
+        applyToPast: true,
+      })
+      if ('error' in result) {
+        setError(result.error)
+        return
+      }
+      setOffer(null)
+      setDone(`${result.backfilled} older items updated`)
+      router.refresh()
     })
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       <span
         className="inline-block w-2 h-2 rounded-full shrink-0"
         style={{ backgroundColor: current?.color ?? '#94a3b8' }}
@@ -60,6 +89,29 @@ export default function CategoryEditor({
           </option>
         ))}
       </select>
+
+      {offer && (
+        <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <button
+            type="button"
+            onClick={applyToPast}
+            disabled={isPending}
+            className="underline underline-offset-2 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-50"
+          >
+            Also fix {offer.count} older {offer.count === 1 ? 'item' : 'items'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOffer(null)}
+            aria-label="Dismiss"
+            className="hover:text-gray-700 dark:hover:text-gray-200"
+          >
+            ×
+          </button>
+        </span>
+      )}
+
+      {done && <span className="text-xs text-gray-400 dark:text-gray-500">{done}</span>}
       {error && <span className="text-xs text-red-500">{error}</span>}
     </span>
   )

@@ -4,6 +4,9 @@ export const dynamic = 'force-dynamic'
 // In production, only authenticated users can see this (middleware protection).
 // Open at http://localhost:3000/debug/categories
 
+import { LEARNED_RULE_PRIORITY } from '@/app/lib/categoryMatcher'
+import ForgetRuleButton from './ForgetRuleButton'
+
 type Row = Record<string, unknown>
 
 async function runDiagnostics() {
@@ -20,11 +23,12 @@ async function runDiagnostics() {
   }
 
   if (!url || !key) {
-    return { env, categories: [], rules: [], errors: ['env vars missing'] }
+    return { env, categories: [], rules: [], learned: [], errors: ['env vars missing'] }
   }
 
   let categories: Row[] = []
   let rules: Row[] = []
+  let learned: Row[] = []
   const errors: string[] = []
 
   try {
@@ -42,28 +46,43 @@ async function runDiagnostics() {
       categories = (catRes.data ?? []) as Row[]
     }
 
-    const ruleRes = await supabase
-      .from('category_rules')
-      .select('id, category_id, match_text, language, priority')
-      .order('priority', { ascending: false })
-      .limit(200)
+    const [ruleRes, learnedRes] = await Promise.all([
+      supabase
+        .from('category_rules')
+        .select('id, category_id, match_text, language, priority')
+        .or(`priority.is.null,priority.neq.${LEARNED_RULE_PRIORITY}`)
+        .order('priority', { ascending: false })
+        .limit(200),
+      supabase
+        .from('category_rules')
+        .select('id, category_id, match_text, created_at')
+        .eq('priority', LEARNED_RULE_PRIORITY)
+        .order('created_at', { ascending: false }),
+    ])
 
     if (ruleRes.error) {
       errors.push(`category_rules: [${ruleRes.error.code}] ${ruleRes.error.message}`)
     } else {
       rules = (ruleRes.data ?? []) as Row[]
     }
+
+    if (learnedRes.error) {
+      errors.push(`learned rules: [${learnedRes.error.code}] ${learnedRes.error.message}`)
+    } else {
+      learned = (learnedRes.data ?? []) as Row[]
+    }
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err))
   }
 
-  return { env, categories, rules, errors }
+  return { env, categories, rules, learned, errors }
 }
 
 export default async function DebugCategoriesPage() {
-  const { env, categories, rules, errors } = await runDiagnostics()
+  const { env, categories, rules, learned, errors } = await runDiagnostics()
 
   const ok = errors.length === 0 && categories.length > 0 && rules.length > 0
+  const catNameById = new Map(categories.map((c) => [String(c.id), String(c.name)]))
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 px-4 py-8">
@@ -141,7 +160,45 @@ export default async function DebugCategoriesPage() {
           )}
         </Section>
 
-        <Section title={`Category rules (${rules.length})`}>
+        <Section title={`Learned rules (${learned.length})`}>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">
+            Stored when you correct a product&apos;s category. Each one pins that exact
+            product name, ahead of every keyword rule. Forgetting a rule stops it
+            classifying future scans; items it already moved keep their category.
+          </p>
+          {learned.length === 0 ? (
+            <p className="text-sm text-gray-400 dark:text-gray-500">
+              Nothing learned yet — correct a line item&apos;s category to teach one.
+            </p>
+          ) : (
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-gray-400 dark:text-gray-500">
+                  <th className="pb-1 pr-4">product</th>
+                  <th className="pb-1 pr-4">category</th>
+                  <th className="pb-1"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
+                {learned.map((r, i) => (
+                  <tr key={i}>
+                    <td className="py-1.5 pr-4 text-gray-800 dark:text-gray-200">
+                      {String(r.match_text)}
+                    </td>
+                    <td className="py-1.5 pr-4 text-gray-500 dark:text-gray-400">
+                      {catNameById.get(String(r.category_id)) ?? '—'}
+                    </td>
+                    <td className="py-1.5 text-right">
+                      <ForgetRuleButton ruleId={String(r.id)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Section>
+
+        <Section title={`Curated category rules (${rules.length})`}>
           {rules.length === 0 ? (
             <p className="text-sm text-gray-400 dark:text-gray-500">None loaded. Run schema.sql and category_rules.sql.</p>
           ) : (

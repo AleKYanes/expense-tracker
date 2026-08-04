@@ -1,5 +1,13 @@
 import type { CategoryRule } from './types'
 
+/**
+ * Priority given to a rule learned from a manual correction. Above every
+ * curated keyword rule (pets 'cat' is 600, vendor rules 500), so what you
+ * corrected by hand always wins — and doubles as the marker that tells
+ * learned rules apart from the seeded ones.
+ */
+export const LEARNED_RULE_PRIORITY = 700
+
 export function normalize(s: string): string {
   return s
     .normalize('NFD')
