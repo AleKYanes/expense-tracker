@@ -2,11 +2,16 @@ export const runtime = 'nodejs'
 
 import type { NextRequest } from 'next/server'
 import { getExpenseAnalysisResult } from '@/app/lib/textractAsync'
+import { requireUser } from '@/app/lib/requireUser'
 import { deleteFromS3 } from '@/app/lib/awsS3'
 import { mergeExpenseDocuments } from '@/app/lib/mergeExpenseDocuments'
 import { translateTextsToEnglish } from '@/app/lib/deepl'
 
 export async function GET(request: NextRequest) {
+  // The uploader treats any reply that isn't FAILED or IN_PROGRESS as a finished scan.
+  const denied = await requireUser({ status: 'FAILED' })
+  if (denied) return denied
+
   const { searchParams } = request.nextUrl
   const jobId = searchParams.get('jobId')
   const bucket = searchParams.get('bucket') ?? ''

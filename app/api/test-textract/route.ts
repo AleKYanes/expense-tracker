@@ -10,6 +10,7 @@ import {
 } from '@aws-sdk/client-textract'
 import type { NextRequest } from 'next/server'
 import type { ParsedField, ParsedLineItem, ParsedResult } from '@/app/lib/types'
+import { requireUser } from '@/app/lib/requireUser'
 import { applyCzechFallback } from '@/app/lib/czechParser'
 import { extractPdfText } from '@/app/lib/pdfText'
 import { translateTextsToEnglish } from '@/app/lib/deepl'
@@ -174,6 +175,9 @@ function unsupportedResponse(reason: string) {
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export async function POST(request: NextRequest) {
+  const denied = await requireUser()
+  if (denied) return denied
+
   const client = buildClient()
   if (!client) {
     return Response.json(

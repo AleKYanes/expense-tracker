@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { getServerClient } from '@/app/lib/supabase/server'
+import { requireUser } from '@/app/lib/requireUser'
 
 type Expense = {
   id: string
@@ -63,6 +64,9 @@ function getPeriodRange(period: string): { from: string | null; to: string | nul
 }
 
 export async function GET(request: NextRequest) {
+  const denied = await requireUser()
+  if (denied) return denied
+
   let supabase
   try {
     supabase = await getServerClient()

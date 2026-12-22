@@ -2,12 +2,16 @@ export const runtime = 'nodejs'
 
 import type { NextRequest } from 'next/server'
 import { uploadToS3 } from '@/app/lib/awsS3'
+import { requireUser } from '@/app/lib/requireUser'
 import { startExpenseAnalysisFromS3 } from '@/app/lib/textractAsync'
 
 const ALLOWED_TYPES = ['application/pdf', 'image/png', 'image/jpeg']
 const MAX_BYTES = 10 * 1024 * 1024
 
 export async function POST(request: NextRequest) {
+  const denied = await requireUser()
+  if (denied) return denied
+
   if (!process.env.AWS_S3_BUCKET) {
     return Response.json(
       {
