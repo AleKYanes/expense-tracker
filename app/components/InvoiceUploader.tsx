@@ -17,7 +17,7 @@ type ScanError = { code?: string; message: string; details?: string }
 type SyncApiResponse = ScanResult & {
   error?: string; details?: string; code?: string; parseWarning?: string
 }
-type StartApiResponse = { jobId: string; bucket: string; key: string } & {
+type StartApiResponse = { jobId: string; key: string } & {
   error?: string; code?: string
 }
 type StatusApiResponse =
@@ -29,7 +29,7 @@ type Phase =
   | { name: 'idle' }
   | { name: 'sync' }
   | { name: 'async_starting' }
-  | { name: 'async_polling'; jobId: string; bucket: string; key: string; startedAt: number }
+  | { name: 'async_polling'; jobId: string; key: string; startedAt: number }
 
 const UNSUPPORTED_CODE = 'UNSUPPORTED_DOCUMENT_RELIABLE_PARSE_FAILED'
 const POLL_INTERVAL_MS = 2500
@@ -53,7 +53,7 @@ export default function InvoiceUploader({ onScanComplete }: Props) {
   useEffect(() => {
     if (phase.name !== 'async_polling') return
 
-    const { jobId, bucket, key, startedAt } = phase
+    const { jobId, key, startedAt } = phase
 
     async function poll() {
       if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
@@ -64,7 +64,7 @@ export default function InvoiceUploader({ onScanComplete }: Props) {
 
       let data: StatusApiResponse
       try {
-        const url = `/api/scan/status?jobId=${encodeURIComponent(jobId)}&bucket=${encodeURIComponent(bucket)}&key=${encodeURIComponent(key)}`
+        const url = `/api/scan/status?jobId=${encodeURIComponent(jobId)}&key=${encodeURIComponent(key)}`
         const res = await fetch(url)
         data = await res.json()
       } catch {
@@ -130,7 +130,6 @@ export default function InvoiceUploader({ onScanComplete }: Props) {
     setPhase({
       name: 'async_polling',
       jobId: startData.jobId,
-      bucket: startData.bucket,
       key: startData.key,
       startedAt: Date.now(),
     })

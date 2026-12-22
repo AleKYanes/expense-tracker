@@ -3,7 +3,7 @@ export const runtime = 'nodejs'
 import type { NextRequest } from 'next/server'
 import { getExpenseAnalysisResult } from '@/app/lib/textractAsync'
 import { requireUser } from '@/app/lib/requireUser'
-import { deleteFromS3 } from '@/app/lib/awsS3'
+import { deleteUploadFromS3 } from '@/app/lib/awsS3'
 import { mergeExpenseDocuments } from '@/app/lib/mergeExpenseDocuments'
 import { translateTextsToEnglish } from '@/app/lib/deepl'
 
@@ -14,7 +14,6 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = request.nextUrl
   const jobId = searchParams.get('jobId')
-  const bucket = searchParams.get('bucket') ?? ''
   const key = searchParams.get('key') ?? ''
 
   if (!jobId) {
@@ -66,8 +65,8 @@ export async function GET(request: NextRequest) {
   }
 
   // Delete S3 object now that Textract is done with it
-  if (bucket && key) {
-    await deleteFromS3(bucket, key)
+  if (key) {
+    await deleteUploadFromS3(key)
   }
 
   // Guard: block if nothing useful was extracted

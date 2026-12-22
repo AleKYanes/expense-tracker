@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     const jobId = await startExpenseAnalysisFromS3({ bucket, key })
     console.log('[scan/start] Textract async job started:', jobId)
 
-    return Response.json({ jobId, bucket, key })
+    return Response.json({ jobId, key })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[scan/start] failed:', message)
