@@ -1,6 +1,7 @@
 export const runtime = 'nodejs'
 
 import { getServerClient } from '@/app/lib/supabase/server'
+import { requireUser } from '@/app/lib/requireUser'
 import * as XLSX from 'xlsx'
 
 const CATEGORY_ORDER = [
@@ -74,6 +75,9 @@ function autoFitCols(data: (string | number | null)[][]): XLSX.ColInfo[] {
 }
 
 export async function GET() {
+  const denied = await requireUser()
+  if (denied) return denied
+
   let supabase
   try {
     supabase = await getServerClient()
