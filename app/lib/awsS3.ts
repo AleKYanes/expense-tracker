@@ -14,10 +14,14 @@ function buildS3Client(): S3Client {
   return new S3Client({ region, credentials: { accessKeyId, secretAccessKey } })
 }
 
+const UPLOAD_PREFIX = 'uploads/'
+// What makeSafeKey produces: no other slashes, so a key can't point outside the folder.
+const UPLOAD_KEY = /^uploads\/\d+-[a-z0-9]*-[a-zA-Z0-9.\-_]*$/
+
 function makeSafeKey(fileName: string): string {
   const safe = fileName.replace(/[^a-zA-Z0-9.\-_]/g, '_').slice(0, 80)
   const rand = Math.random().toString(36).slice(2, 8)
-  return `uploads/${Date.now()}-${rand}-${safe}`
+  return `${UPLOAD_PREFIX}${Date.now()}-${rand}-${safe}`
 }
 
 export async function uploadToS3({
@@ -42,7 +46,16 @@ export async function uploadToS3({
   return { bucket, key }
 }
 
-export async function deleteFromS3(bucket: string, key: string): Promise<void> {
+/**
+ * Deletes a temporary upload. The key comes from the browser, so only keys that
+ * uploadToS3 could have made are accepted, and only in this app's own bucket.
+ */
+export async function deleteUploadFromS3(key: string): Promise<void> {
+  const bucket = process.env.AWS_S3_BUCKET
+  if (!bucket || !UPLOAD_KEY.test(key)) {
+    console.warn('[S3] delete refused: not a temporary upload')
+    return
+  }
   try {
     const client = buildS3Client()
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))

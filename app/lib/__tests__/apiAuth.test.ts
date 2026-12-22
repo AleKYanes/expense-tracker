@@ -4,13 +4,13 @@ import { NextRequest } from 'next/server'
 const mocks = vi.hoisted(() => ({
   getServerClient: vi.fn(),
   uploadToS3: vi.fn(async () => ({ bucket: 'b', key: 'k' })),
-  deleteFromS3: vi.fn(),
+  deleteUploadFromS3: vi.fn(),
   startExpenseAnalysisFromS3: vi.fn(async () => 'job-1'),
   getExpenseAnalysisResult: vi.fn(async () => ({ status: 'IN_PROGRESS' })),
 }))
 
 vi.mock('@/app/lib/supabase/server', () => ({ getServerClient: mocks.getServerClient }))
-vi.mock('@/app/lib/awsS3', () => ({ uploadToS3: mocks.uploadToS3, deleteFromS3: mocks.deleteFromS3 }))
+vi.mock('@/app/lib/awsS3', () => ({ uploadToS3: mocks.uploadToS3, deleteUploadFromS3: mocks.deleteUploadFromS3 }))
 vi.mock('@/app/lib/textractAsync', () => ({
   startExpenseAnalysisFromS3: mocks.startExpenseAnalysisFromS3,
   getExpenseAnalysisResult: mocks.getExpenseAnalysisResult,
@@ -36,7 +36,7 @@ function upload(path: string) {
 
 const routes: [string, () => Promise<Response>][] = [
   ['scan/start', () => scanStart(upload('/api/scan/start'))],
-  ['scan/status', () => scanStatus(get('/api/scan/status?jobId=j&bucket=b&key=k'))],
+  ['scan/status', () => scanStatus(get('/api/scan/status?jobId=j&key=k'))],
   ['test-textract', () => scanSync(upload('/api/test-textract'))],
   ['export/csv', () => exportCsv(get('/api/export/csv'))],
   ['export/json', () => exportJson(get('/api/export/json'))],
@@ -57,7 +57,7 @@ describe('API routes need a signed-in user', () => {
     expect(mocks.uploadToS3).not.toHaveBeenCalled()
     expect(mocks.startExpenseAnalysisFromS3).not.toHaveBeenCalled()
     expect(mocks.getExpenseAnalysisResult).not.toHaveBeenCalled()
-    expect(mocks.deleteFromS3).not.toHaveBeenCalled()
+    expect(mocks.deleteUploadFromS3).not.toHaveBeenCalled()
     expect(from).not.toHaveBeenCalled()
   })
 
